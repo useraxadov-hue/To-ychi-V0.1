@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Cosmos Event Hub</title>
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root { 
+      --primary: #4f46e5; 
+      --bg: #f8fafc; 
+      --card: #ffffff;
+      --text: #1e293b;
+      --border: rgba(0, 0, 0, 0.08);
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+    }
+    .dark-mode {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --border: rgba(255, 255, 255, 0.1);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Montserrat', sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background-color: var(--bg); color: var(--text); transition: 0.3s; overflow-x: hidden; }
+
+    #preloader { position: fixed; inset: 0; background: #fff; z-index: 9999; display: flex; align-items: center; justify-content: center; }
+    .loader { width: 40px; height: 40px; border: 4px solid var(--primary); border-top-color: transparent; border-radius: 50%; animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    header { padding: 15px 20px; background: var(--card); position: sticky; top: 0; z-index: 1000; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .logo { font-weight: 800; font-size: 22px; color: var(--primary); letter-spacing: -0.5px; }
+    .header-icons { display: flex; gap: 12px; align-items: center; }
+    .h-icon { width: 40px; height: 40px; border-radius: 12px; background: var(--bg); display: flex; align-items: center; justify-content: center; color: var(--text); cursor: pointer; }
+    .profile-img { width: 44px; height: 44px; border-radius: 14px; border: 2px solid #fff; box-shadow: var(--shadow); object-fit: cover; }
+
+    .filters { padding: 15px; display: flex; flex-direction: column; gap: 12px; }
+    .f-row { display: flex; gap: 10px; }
+    .f-btn { background: var(--card); border: 1px solid var(--border); padding: 12px 20px; border-radius: 18px; font-weight: 700; display: flex; align-items: center; gap: 10px; box-shadow: var(--shadow); flex: 1; font-size: 14px; color: var(--text); }
+    
+    .cats { display: flex; gap: 12px; overflow-x: auto; padding: 0 15px 15px; scrollbar-width: none; }
+    .cat { background: var(--card); border: 1px solid var(--border); padding: 12px 24px; border-radius: 20px; font-weight: 600; white-space: nowrap; font-size: 14px; color: #64748b; cursor: pointer; transition: 0.3s; }
+    .cat.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .grid { display: grid; grid-template-columns: 1fr; gap: 20px; padding: 0 15px 150px; }
+    .v-card { background: var(--card); border-radius: 35px; border: 1px solid var(--border); overflow: hidden; box-shadow: var(--shadow); position: relative; }
+    .v-thumb { width: 100%; aspect-ratio: 16/10; object-fit: cover; cursor: pointer; }
+    .v-price-tag { position: absolute; top: 180px; left: 15px; background: var(--card); padding: 10px 22px; border-radius: 15px; font-weight: 800; font-size: 14px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); color: #000; }
+    
+    #nextBanner { position: fixed; bottom: 105px; left: 15px; right: 15px; background: var(--primary); color: #fff; padding: 15px 22px; border-radius: 25px; display: none; justify-content: space-between; align-items: center; font-weight: 700; z-index: 3500; box-shadow: 0 8px 25px rgba(79, 70, 229, 0.4); animation: slideUp 0.3s ease; }
+    @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+    .btn-main { width: 100%; padding: 16px; border-radius: 20px; font-weight: 800; border: none; cursor: pointer; font-size: 14px; }
+    .btn-add { background: var(--primary); color: #fff; }
+    .btn-remove { background: #fee2e2; color: #ef4444; }
+
+    #aiToggle { position: fixed; right: 20px; bottom: 115px; width: 65px; height: 65px; background: var(--primary); color: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 30px rgba(79, 70, 229, 0.4); z-index: 3000; border: none; }
+    #aiWin { display: none; position: fixed; inset: 0; background: var(--bg); z-index: 4500; flex-direction: column; }
+    .ai-h { padding: 20px; background: var(--primary); color: #fff; display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 18px; }
+    #aiMsgs { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; }
+
+    .msg { max-width: 85%; padding: 16px 20px; border-radius: 24px; font-size: 14px; line-height: 1.6; }
+    .msg.bot { align-self: flex-start; background: var(--card); border: 1px solid var(--border); color: var(--text); border-bottom-left-radius: 4px; }
+    .msg.user { align-self: flex-end; background: var(--primary); color: #fff; border-bottom-right-radius: 4px; }
+
+    /* Comment System CSS */
+    .comm-sec { margin-top: 30px; border-top: 1px solid var(--border); padding-top: 20px; }
+    .comm-item { background: var(--bg); padding: 15px; border-radius: 18px; margin-bottom: 12px; }
+    .comm-user { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-weight: 700; font-size: 13px; }
+    .comm-user img { width: 24px; height: 24px; border-radius: 50%; }
+    .comm-txt { font-size: 14px; opacity: 0.9; line-height: 1.4; }
+    .comm-input-wrap { display: flex; gap: 10px; margin-top: 20px; background: var(--bg); padding: 8px; border-radius: 20px; border: 1px solid var(--border); }
+    .comm-input-wrap input { flex: 1; border: none; background: transparent; padding: 10px; outline: none; color: var(--text); font-size: 14px; }
+
+    .nav { position: fixed; bottom: 0; width: 100%; height: 90px; background: var(--card); border-top: 1px solid var(--border); display: flex; justify-content: space-around; align-items: center; z-index: 4000; padding-bottom: 15px; }
+    .nav-i { display: flex; flex-direction: column; align-items: center; gap: 6px; color: #94a3b8; text-decoration: none; position: relative; cursor: pointer; }
+    .nav-i.active { color: var(--primary); }
+    .nav-i i { font-size: 30px; }
+    .nav-i span { font-size: 11px; font-weight: 800; text-transform: uppercase; }
+    .badge { position: absolute; top: -8px; right: -15px; background: #fef3c7; color: #d97706; padding: 3px 8px; border-radius: 10px; font-size: 10px; font-weight: 800; }
+
+    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); backdrop-filter: blur(10px); z-index: 5000; }
+    .modal-full { position: absolute; bottom: 0; width: 100%; height: 90vh; background: var(--bg); border-radius: 30px 30px 0 0; overflow-y: auto; padding-bottom: 50px; }
+    .modal-close { position: sticky; top: 15px; left: 88%; z-index: 10; background: #000; color: #fff; width: 35px; height: 35px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  </style>
+</head>
+<body>
+
+<div id="preloader"><div class="loader"></div></div>
+
+<header>
+  <div class="logo">To'ylar Muborak</div>
+  <div class="header-icons">
+    <div class="h-icon" onclick="toggleTheme()"><i class="material-icons" id="tIcon">light_mode</i></div>
+    <img id="uImg" src="https://via.placeholder.com/100" class="profile-img">
+  </div>
+</header>
+
+<div id="homePage">
+    <div class="filters">
+        <div class="f-row">
+            <button class="f-btn" onclick="openPick('region')"><i class="material-icons">location_on</i> <span id="rText">Viloyat</span></button>
+            <button class="f-btn" onclick="openPick('district')"><i class="material-icons">map</i> <span id="dText">Tuman</span></button>
+        </div>
+    </div>
+    <div class="cats" id="catList"></div>
+    <div class="grid" id="mainGrid"></div>
+</div>
+
+<div id="cartPage" style="display:none; padding-top: 20px;">
+    <h2 style="text-align:center; margin-bottom: 20px;">Savat</h2>
+    <div class="grid" id="cartList"></div>
+</div>
+
+<div id="nextBanner">
+    <span id="nextMsg">Keyingi...</span>
+    <button onclick="goNextTag()" style="background:#fff; color:var(--primary); border:none; padding:10px 22px; border-radius:15px; font-weight:800; font-size:12px;">O'TISH</button>
+</div>
+
+<button id="aiToggle" onclick="toggleAI()"><i class="material-icons">smart_toy</i></button>
+
+<div id="aiWin">
+    <div class="ai-h"><span>To'ychi AI</span><i class="material-icons" onclick="toggleAI()">close</i></div>
+    <div id="aiMsgs"></div>
+    <div class="ai-footer">
+        <input type="text" id="aiInp" placeholder="To'ychiga yozing...">
+        <button onclick="sendMsg()" style="background:var(--primary); color:#fff; border:none; width:54px; height:54px; border-radius:50%; display:flex; align-items:center; justify-content:center;"><i class="material-icons">send</i></button>
+    </div>
+</div>
+
+<div class="nav">
+    <div class="nav-i active" onclick="nav('home', this)"><i class="material-icons">grid_view</i><span>Asosiy</span></div>
+    <div class="nav-i" onclick="nav('cart', this)">
+        <i class="material-icons">shopping_bag</i>
+        <div class="badge" id="totalBadge">0 UZS</div>
+        <span>Savat</span>
+    </div>
+</div>
+
+<div id="fullModal" class="modal">
+    <div class="modal-full" id="mBody"></div>
+</div>
+
+<div id="pickModal" class="modal">
+    <div class="modal-full" style="height: 50vh; padding: 25px;">
+        <h3 id="pTitle" style="margin-bottom:15px;">Tanlang</h3>
+        <div id="pList" style="max-height: 30vh; overflow-y: auto;"></div>
+        <button class="btn-main btn-add" style="margin-top:20px;" onclick="closeM()">YOPISH</button>
+    </div>
+</div>
+
+<script>
+    const tg = window.Telegram.WebApp;
+    const DB_URL = "https://toybase-e9548-default-rtdb.firebaseio.com/";
+    const AI_URL = "https://freeai.logise1123.workers.dev/";
+    let venues = [], cats = [], cart = [], curCat = "", ip = "", selR = "", selD = "";
+    let userName = tg.initDataUnsafe?.user?.first_name || "Mehmon";
+    let userPic = tg.initDataUnsafe?.user?.photo_url || "https://via.placeholder.com/100";
+
+    async function init() {
+        tg.expand();
+        document.getElementById('uImg').src = userPic;
+        try {
+            const resIp = await fetch('https://api.ipify.org?format=json');
+            const dataIp = await resIp.json();
+            ip = dataIp.ip.replace(/\./g, '_');
+            const [rv, rc, rCart] = await Promise.all([
+                fetch(`${DB_URL}/venues.json`), fetch(`${DB_URL}/categories.json`), fetch(`${DB_URL}/cloud_carts/${ip}.json`)
+            ]);
+            const dv = await rv.json();
+            venues = dv ? Object.keys(dv).map(k => ({ id: k, ...dv[k] })) : [];
+            cats = await rc.json() || [];
+            cart = await rCart.json() || [];
+            if(cats.length) curCat = cats[0];
+            renderCats(); render(); updateCartUI();
+            addChatMsg("Salom! Men To'ychiman. Ma'lumotlar bazasidan foydalanib sizga yordam beraman.", 'bot');
+        } catch(e) { console.error(e); }
+        document.getElementById('preloader').style.display = 'none';
+    }
+
+    function toggleTheme() {
+        document.body.classList.toggle('dark-mode');
+        document.getElementById('tIcon').innerText = document.body.classList.contains('dark-mode') ? 'dark_mode' : 'light_mode';
+    }
+
+    function renderCats() {
+        document.getElementById('catList').innerHTML = cats.map(c => 
+            `<div class="cat ${curCat===c?'active':''}" onclick="switchCat('${c}')">${c}</div>`).join('');
+    }
+
+    function switchCat(c) {
+        curCat = c;
+        document.getElementById('nextBanner').style.display = 'none';
+        renderCats(); render();
+    }
+
+    function render() {
+        const f = venues.filter(v => v.tag === curCat && (!selR || v.region === selR) && (!selD || v.district === selD));
+        document.getElementById('mainGrid').innerHTML = f.map(v => {
+            const inC = cart.some(c => c.id === v.id);
+            return `<div class="v-card"><img src="${v.thumb}" class="v-thumb" onclick="showFull('${v.id}')"><div class="v-price-tag">${v.price.toLocaleString()} UZS</div><div style="padding:25px;"><h3 style="margin-bottom:8px; font-size:22px;">${v.title}</h3><p style="font-size:14px; color:#94a3b8; margin-bottom:20px;"><i class="material-icons" style="font-size:16px; vertical-align:middle;">location_on</i> ${v.region || ''} • ${v.district || ''}</p><button class="btn-main ${inC ? 'btn-remove' : 'btn-add'}" onclick="toggleCart('${v.id}')">${inC ? 'SAVATDAN OLISH' : 'SAVATGA QO\'SHISH'}</button></div></div>`;
+        }).join('');
+    }
+
+    function toggleCart(id) {
+        const idx = cart.findIndex(c => c.id === id);
+        if(idx === -1) {
+            cart.push(venues.find(v => v.id === id));
+            tg.HapticFeedback.notificationOccurred('success');
+            showNextStep();
+        } else {
+            cart.splice(idx, 1);
+            document.getElementById('nextBanner').style.display = 'none';
+        }
+        updateCartUI(); render();
+        fetch(`${DB_URL}/cloud_carts/${ip}.json`, { method: 'PUT', body: JSON.stringify(cart) });
+    }
+
+    function showNextStep() {
+        const idx = cats.indexOf(curCat);
+        if(idx < cats.length - 1) {
+            document.getElementById('nextMsg').innerText = `Keyingi: ${cats[idx+1]}`;
+            document.getElementById('nextBanner').style.display = 'flex';
+        }
+    }
+
+    function goNextTag() { switchCat(cats[cats.indexOf(curCat)+1]); window.scrollTo(0,0); }
+
+    function updateCartUI() {
+        const sum = cart.reduce((a, b) => a + (b.price || 0), 0);
+        document.getElementById('totalBadge').innerText = sum.toLocaleString() + " UZS";
+        document.getElementById('cartList').innerHTML = cart.map(v => `
+            <div class="v-card" style="display:flex; padding:15px; align-items:center; gap:15px;"><img src="${v.thumb}" style="width:80px; height:80px; border-radius:20px; object-fit:cover;"><div style="flex:1;"><h4>${v.title}</h4><p style="color:var(--primary); font-weight:800;">${v.price.toLocaleString()} UZS</p></div><i class="material-icons" style="color:#ef4444;" onclick="toggleCart('${v.id}')">delete_outline</i></div>`).join('');
+    }
+
+    async function sendMsg() {
+        const inp = document.getElementById('aiInp'); if(!inp.value) return;
+        const uText = inp.value; addChatMsg(uText, 'user'); inp.value = '';
+        const sysPrompt = `Siz To'ychi Ai sen. Asosiy vazifang ma'lumotlar bazasidan foydalanuvchiga ma'lumot berish. Sening faqat bir xil shablonda javob qaytara olasan: [{"text": "Aytayotgan mahsulot haqida ma'lumot"}, {"Visit": "bazadagi_id"}]. Baza: ${JSON.stringify(venues.map(v => ({id: v.id, title: v.title})))};`;
+        try {
+            const res = await fetch(AI_URL, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ model: "llama-3.1-8b-instruct-fast", messages: [{role: 'system', content: sysPrompt}, {role: 'user', content: uText}], temperature: 0.1 }) });
+            const data = await res.json();
+            let raw = data.choices[0].message.content.replace(/```json|```/g, "").trim();
+            if (!raw.startsWith('[')) raw = `[${raw}]`;
+            JSON.parse(raw).forEach(item => {
+                if(item.text) addChatMsg(item.text, 'bot');
+                if(item.Visit) createVisitCard(item.Visit);
+            });
+        } catch (e) { addChatMsg("Format xatoligi.", 'bot'); }
+    }
+
+    function createVisitCard(id) {
+        const v = venues.find(x => x.id === id); if(!v) return;
+        const b = document.getElementById('aiMsgs');
+        const c = document.createElement('div');
+        c.className = "visit-card";
+        c.innerHTML = `<img src="${v.thumb}"><div class="visit-content"><h3>${v.title}</h3><div class="visit-price">${v.price.toLocaleString()} UZS</div><button class="btn-main btn-add" onclick="toggleCart('${v.id}')">SAVATGA QO'SHISH</button></div>`;
+        b.appendChild(c); b.scrollTop = b.scrollHeight;
+    }
+
+    function addChatMsg(t, type) {
+        const b = document.getElementById('aiMsgs');
+        const m = document.createElement('div'); m.className = `msg ${type}`; m.innerText = t;
+        b.appendChild(m); b.scrollTop = b.scrollHeight;
+    }
+
+    /* Comment Functions */
+    async function postComment(id) {
+        const inp = document.getElementById('cInp'); if(!inp.value) return;
+        const newComm = { user: userName, pic: userPic, text: inp.value, time: Date.now() };
+        await fetch(`${DB_URL}/comments/${id}.json`, { method: 'POST', body: JSON.stringify(newComm) });
+        inp.value = ''; loadComments(id);
+    }
+
+    async function loadComments(id) {
+        const res = await fetch(`${DB_URL}/comments/${id}.json`);
+        const data = await res.json();
+        const box = document.getElementById('commList');
+        if(!data) { box.innerHTML = '<p style="opacity:0.5; font-size:12px;">Hali fikrlar yo\'q...</p>'; return; }
+        box.innerHTML = Object.values(data).reverse().map(c => `
+            <div class="comm-item">
+                <div class="comm-user"><img src="${c.pic}"><span>${c.user}</span></div>
+                <div class="comm-txt">${c.text}</div>
+            </div>`).join('');
+    }
+
+    async function showFull(id) {
+        const v = venues.find(x => x.id === id);
+        const inC = cart.some(c => c.id === id);
+        document.getElementById('mBody').innerHTML = `
+            <div style="height:300px; position:relative;"><img src="${v.thumb}" style="width:100%; height:100%; object-fit:cover;"><div class="modal-close" onclick="closeM()"><i class="material-icons">close</i></div></div>
+            <div style="padding:25px;">
+                <h2>${v.title}</h2>
+                <p style="color:var(--primary); font-weight:800; margin:10px 0;">${v.price.toLocaleString()} UZS</p>
+                <p style="opacity:0.7; margin-bottom:20px;">${v.desc || 'Ajoyib tanlov!'}</p>
+                <button class="btn-main ${inC ? 'btn-remove' : 'btn-add'}" onclick="toggleCart('${id}'); closeM();">${inC ? 'SAVATDAN OLISH' : 'SAVATGA QO\'SHISH'}</button>
+                
+                <div class="comm-sec">
+                    <h3 style="font-size:16px; margin-bottom:15px;">Fikrlar</h3>
+                    <div id="commList">Yuklanmoqda...</div>
+                    <div class="comm-input-wrap">
+                        <input type="text" id="cInp" placeholder="Fikr qoldiring...">
+                        <i class="material-icons" style="color:var(--primary);" onclick="postComment('${id}')">send</i>
+                    </div>
+                </div>
+            </div>`;
+        document.getElementById('fullModal').style.display = 'block';
+        loadComments(id);
+    }
+
+    function openPick(type) {
+        const list = document.getElementById('pList');
+        let opts = type === 'region' ? [...new Set(venues.map(v => v.region))] : [...new Set(venues.filter(v => !selR || v.region === selR).map(v => v.district))];
+        list.innerHTML = `<div style="padding:15px; border-bottom:1px solid var(--border);" onclick="setPick('${type}','')">Barchasi</div>` + opts.filter(Boolean).map(o => `<div style="padding:15px; border-bottom:1px solid var(--border);" onclick="setPick('${type}','${o}')">${o}</div>`).join('');
+        document.getElementById('pickModal').style.display = 'flex';
+    }
+
+    function setPick(t, v) {
+        if(t === 'region') { selR = v; document.getElementById('rText').innerText = v || "Viloyat"; selD = ""; document.getElementById('dText').innerText = "Tuman"; }
+        else { selD = v; document.getElementById('dText').innerText = v || "Tuman"; }
+        closeM(); render();
+    }
+
+    function toggleAI() { const w = document.getElementById('aiWin'); w.style.display = w.style.display==='flex'?'none':'flex'; }
+    function closeM() { document.querySelectorAll('.modal').forEach(m => m.style.display = 'none'); }
+    function nav(p, el) {
+        document.getElementById('homePage').style.display = p === 'home' ? 'block' : 'none';
+        document.getElementById('cartPage').style.display = p === 'cart' ? 'block' : 'none';
+        document.querySelectorAll('.nav-i').forEach(n => n.classList.remove('active'));
+        el.classList.add('active');
+    }
+
+    window.onload = init;
+</script>
+</body>
+</html>
